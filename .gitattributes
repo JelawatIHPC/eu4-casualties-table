@@ -1,2 +1,26 @@
-# Auto detect text files and perform LF normalization
+# 默认按平台自动处理换行符
 * text=auto
+
+# 源码统一 LF
+*.py text eol=lf
+*.sh text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.js text eol=lf
+
+# Windows 脚本统一 CRLF
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# 二进制文件
+*.bmp binary
+*.png binary
+*.zip binary
+*.tga binary
+*.eu4 binary
+
+# 自动生成的数据文件（GitHub 语言统计中忽略）
+eu4ct/data/*.py linguist-generated=true

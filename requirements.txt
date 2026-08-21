@@ -1,0 +1,7 @@
+# 运行时依赖
+pywebview>=4.0
+numpy>=1.24
+Pillow>=10.0
+
+# 打包工具（scripts/build_* 脚本会在缺失时自动安装）
+# nuitka>=2.0

@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EU4 活跃战争伤亡统计</title>
+    <link rel="stylesheet" href="style.css">
+    <script>
+        // 在 CSS 渲染前立即应用已保存的主题，防止闪烁
+        (function() {
+            var t = localStorage.getItem('theme') || 'snow';
+            document.documentElement.setAttribute('data-theme', t);
+        })();
+    </script>
+    <script src="html2canvas.min.js"></script>
+</head>
+<body>
+    <!-- 加载遮罩：API 就绪前覆盖整个窗口 -->
+    <div id="loading-overlay" class="loading-overlay">
+        <div class="loading-overlay-content">
+            <div class="loading-spinner"></div>
+        </div>
+    </div>
+
+    <!-- 安装界面：首次启动时显示 -->
+    <div id="install-overlay" class="install-overlay hidden">
+        <div class="install-content">
+            <div class="install-icon">⚙</div>
+            <h2 class="install-title">安装资源文件</h2>
+            <p class="install-desc">应用首次运行，需要从 EU4 游戏目录复制地图和旗帜资源文件</p>
+            <div class="install-path-row">
+                <input id="install-path" class="install-path-input" type="text"
+                       placeholder="请选择 EU4 游戏目录..." readonly>
+                <button id="install-browse-btn" class="btn btn-primary" onclick="browseGameDir()">浏览</button>
+            </div>
+            <p class="install-hint">请选择包含 eu4.exe 的文件夹，可通过 Steam “浏览本地文件” 查看</p>
+            <button id="install-btn" class="btn btn-accent install-btn" onclick="startInstall()" disabled>开始安装</button>
+            <div id="install-progress" class="install-progress hidden">
+                <div class="spinner"></div>
+                <span id="install-status">正在安装...</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- 自定义标题栏 -->
+    <div id="titlebar" class="titlebar pywebview-drag-region">
+        <div class="titlebar-drag-area">
+            <span class="titlebar-dot"></span>
+            <span class="titlebar-dot"></span>
+            <span class="titlebar-dot"></span>
+        </div>
+        <div class="titlebar-controls">
+            <button id="titlebar-theme" class="titlebar-ctrl" onclick="cycleTheme()">
+                <span class="theme-dot theme-dot-cool" data-theme-id="snow"></span>
+                <span class="theme-dot theme-dot-fox" data-theme-id="foxtea"></span>
+                <span class="theme-dot theme-dot-dark" data-theme-id="midnight"></span>
+                <span class="theme-dot theme-dot-warm" data-theme-id="parchment"></span>
+            </button>
+            <button class="titlebar-ctrl titlebar-minimize" onclick="minimizeWindow()" title="最小化">
+                <svg width="10" height="1" viewBox="0 0 10 1"><rect width="10" height="1" fill="currentColor"/></svg>
+            </button>
+            <button class="titlebar-ctrl titlebar-close" onclick="closeWindow()" title="关闭">
+                <svg width="10" height="10" viewBox="0 0 10 10">
+                    <path d="M1 1L9 9M9 1L1 9" stroke="currentColor" stroke-width="1.4" fill="none"/>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <div class="app-container">
+        <!-- 上半部分 - 设置区 -->
+        <div class="settings-panel">
+            <!-- 左侧：存档导入 -->
+            <div class="import-section">
+                <h2>存档导入</h2>
+                <button id="btn-select-save" class="btn btn-primary" onclick="selectSaveFile()">
+                    选择存档文件
+                </button>
+                <div id="save-info" class="save-info hidden">
+                    <div class="info-row">
+                        <span class="info-label">文件：</span>
+                        <span id="filename" class="info-value">-</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">玩家：</span>
+                        <span id="player-count" class="info-value">-</span>
+                    </div>
+                </div>
+                <div id="loading-indicator" class="loading hidden">
+                    <div class="spinner"></div>
+                    <span>正在解析存档...</span>
+                </div>
+            </div>
+
+            <!-- 右侧：TAG 列表配置 -->
+            <div class="tag-config-section">
+                <h2>TAG 列表配置</h2>
+                <div class="tag-columns">
+                    <!-- 攻击方 -->
+                    <div class="tag-column">
+                        <div class="column-header">攻击方</div>
+                        <div id="attacker-list" class="tag-list"></div>
+                        <div class="column-actions">
+                            <button class="btn btn-sm" onclick="openTagSelector('attacker')">＋</button>
+                            <button class="btn btn-sm" onclick="removeSelectedTag('attacker')">－</button>
+                        </div>
+                    </div>
+                    <!-- 防守方 -->
+                    <div class="tag-column">
+                        <div class="column-header">防守方</div>
+                        <div id="defender-list" class="tag-list"></div>
+                        <div class="column-actions">
+                            <button class="btn btn-sm" onclick="openTagSelector('defender')">＋</button>
+                            <button class="btn btn-sm" onclick="removeSelectedTag('defender')">－</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 分隔线 -->
+        <div class="divider"></div>
+
+        <!-- 下半部分 - 预览区 -->
+        <div class="preview-panel">
+            <div class="preview-header">
+                <h2>战损表预览</h2>
+                <div class="export-buttons">
+                    <div id="side-toggle" class="side-toggle" onclick="toggleRedBlueSide()">
+                        <span id="side-toggle-label" class="side-toggle-label">
+                            <span class="side-toggle-red">红</span><span class="side-toggle-slash">/</span><span class="side-toggle-blue">蓝</span>
+                        </span>
+                        <div class="side-toggle-switch"></div>
+                    </div>
+                    <button id="btn-export-map" class="btn btn-primary" onclick="exportMap()" disabled>导出地图</button>
+                    <button id="btn-export" class="btn btn-accent" onclick="exportTableImage()" disabled>导出表格</button>
+                </div>
+            </div>
+            <div id="preview-content" class="preview-content">
+                <div id="table-container">
+                    <div class="placeholder">加载存档后，战损表将在此显示</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAG 选择器弹窗 -->
+    <div id="tag-selector-modal" class="modal hidden">
+        <div class="modal-overlay" onclick="closeTagSelector()"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="tag-selector-title">选择 TAG</h3>
+                <button class="btn-close" onclick="closeTagSelector()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <input type="text" id="tag-search" class="search-input" placeholder="搜索国家名或 TAG..." oninput="filterTagList()">
+                <div id="tag-selector-list" class="tag-selector-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 错误弹窗 -->
+    <div id="error-modal" class="modal hidden">
+        <div class="modal-overlay" onclick="closeError()"></div>
+        <div class="modal-content modal-error">
+            <div class="modal-header">
+                <h3>错误</h3>
+                <button class="btn-close" onclick="closeError()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="error-icon">⚠</div>
+                <p id="error-message" class="error-text"></p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" onclick="closeError()">确定</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 信息弹窗 -->
+    <div id="info-modal" class="modal hidden">
+        <div class="modal-overlay" onclick="closeInfo()"></div>
+        <div class="modal-content modal-error">
+            <div class="modal-header">
+                <h3 id="info-title">提示</h3>
+                <button class="btn-close" onclick="closeInfo()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="info-icon">✓</div>
+                <p id="info-message" class="info-text"></p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" onclick="closeInfo()">确定</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
