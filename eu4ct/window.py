@@ -21,11 +21,11 @@ def create_window():
     index_path = os.path.join(get_web_dir(), 'index.html')
 
     window = webview.create_window(
-        title='EU4 活跃战争伤亡统计',
+        title='EU4 战损与国家信息',
         url=index_path,
         js_api=api,
-        width=900,
-        height=600,
+        width=1024,
+        height=640,
         min_size=(900, 600),
         text_select=True,
         frameless=True,

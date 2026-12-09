@@ -5,7 +5,6 @@
 
 from eu4ct.core.patterns import get_country_name, format_number
 from eu4ct.core.analyzer import generate_casualties_data, extract_war_dates
-from eu4ct.core.parser import extract_battles_from_war
 
 
 # ============================================================================
@@ -101,12 +100,13 @@ def generate_markdown_table_combined(attacker_data, defender_data, tag_to_player
 # 战争报告渲染
 # ============================================================================
 
-def generate_war_markdown(war, player_tags, attackers, defenders, tag_to_player=None, dynamic_info=None):
+def generate_war_markdown(war, player_tags, attackers, defenders, tag_to_player=None, dynamic_info=None, parser=None):
     """为单场战争生成 Markdown 内容
     返回 None 表示不符合条件需要跳过
-    
+
     Args:
         dynamic_info: {动态TAG: {'name': 中文名, 'map_color': (R, G, B)}} 用于动态国家名称显示
+        parser: SaveParser 实例，用于提取主要战役
     """
 
     attacker_players = attackers & player_tags
@@ -187,7 +187,7 @@ def generate_war_markdown(war, player_tags, attackers, defenders, tag_to_player=
     lines.append(generate_markdown_table_combined(attacker_data, defender_data, tag_to_player))
 
     if war['type'] == '历史':
-        top_battles = extract_battles_from_war(war['content'])
+        top_battles = parser.extract_battles_from_war(war['content']) if parser else []
         lines.append(generate_battle_table(top_battles))
 
     return '\n'.join(lines), total_casualties

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EU4 活跃战争伤亡统计</title>
+    <title>EU4 战损与国家信息</title>
     <link rel="stylesheet" href="style.css">
     <script>
         // 在 CSS 渲染前立即应用已保存的主题，防止闪烁
@@ -35,6 +35,7 @@
             </div>
             <p class="install-hint">请选择包含 eu4.exe 的文件夹，可通过 Steam “浏览本地文件” 查看</p>
             <button id="install-btn" class="btn btn-accent install-btn" onclick="startInstall()" disabled>开始安装</button>
+            <button class="install-skip" onclick="skipInstall()">稍后安装（地图导出将不可用）</button>
             <div id="install-progress" class="install-progress hidden">
                 <div class="spinner"></div>
                 <span id="install-status">正在安装...</span>
@@ -44,10 +45,8 @@
 
     <!-- 自定义标题栏 -->
     <div id="titlebar" class="titlebar pywebview-drag-region">
-        <div class="titlebar-drag-area">
-            <span class="titlebar-dot"></span>
-            <span class="titlebar-dot"></span>
-            <span class="titlebar-dot"></span>
+        <div class="titlebar-brand">
+            <span class="brand-title">EU4 战损与国家信息</span>
         </div>
         <div class="titlebar-controls">
             <button id="titlebar-theme" class="titlebar-ctrl" onclick="cycleTheme()">
@@ -67,84 +66,183 @@
         </div>
     </div>
 
-    <div class="app-container">
-        <!-- 上半部分 - 设置区 -->
-        <div class="settings-panel">
-            <!-- 左侧：存档导入 -->
-            <div class="import-section">
-                <h2>存档导入</h2>
-                <button id="btn-select-save" class="btn btn-primary" onclick="selectSaveFile()">
-                    选择存档文件
-                </button>
-                <div id="save-info" class="save-info hidden">
-                    <div class="info-row">
-                        <span class="info-label">文件：</span>
-                        <span id="filename" class="info-value">-</span>
-                    </div>
-                    <div class="info-row">
-                        <span class="info-label">玩家：</span>
-                        <span id="player-count" class="info-value">-</span>
-                    </div>
-                </div>
-                <div id="loading-indicator" class="loading hidden">
-                    <div class="spinner"></div>
-                    <span>正在解析存档...</span>
-                </div>
-            </div>
+    <div class="app-shell">
+        <!-- 侧栏导航 -->
+        <aside class="sidebar">
+            <button class="nav-item active" data-tab="save" onclick="switchTab('save')" title="存档">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4 8.5 6.2 4h11.6L20 8.5"/>
+                    <rect x="4" y="8.5" width="16" height="11" rx="1.8"/>
+                    <path d="M9 12.5h6"/>
+                </svg>
+                <span class="nav-label">存档</span>
+            </button>
+            <button class="nav-item disabled" data-tab="table" onclick="switchTab('table')" title="导入存档后可用">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3.5" y="4" width="17" height="16" rx="2"/>
+                    <path d="M3.5 9h17M3.5 14.5h17M9 4v16"/>
+                </svg>
+                <span class="nav-label">表格</span>
+            </button>
+            <button class="nav-item disabled" data-tab="war" onclick="switchTab('war')" title="导入存档后可用">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M4.5 3.5 15 14M19.5 3.5 9 14"/>
+                    <path d="M13.5 12.5l3.5 3.5-2 2-3.5-3.5zM10.5 12.5 7 16l2 2 3.5-3.5z"/>
+                </svg>
+                <span class="nav-label">战争</span>
+            </button>
+            <div class="sidebar-spacer"></div>
+        </aside>
 
-            <!-- 右侧：TAG 列表配置 -->
-            <div class="tag-config-section">
-                <h2>TAG 列表配置</h2>
-                <div class="tag-columns">
-                    <!-- 攻击方 -->
-                    <div class="tag-column">
-                        <div class="column-header">攻击方</div>
-                        <div id="attacker-list" class="tag-list"></div>
-                        <div class="column-actions">
-                            <button class="btn btn-sm" onclick="openTagSelector('attacker')">＋</button>
-                            <button class="btn btn-sm" onclick="removeSelectedTag('attacker')">－</button>
+        <!-- 主内容区 -->
+        <main class="main-area">
+            <!-- 存档页 -->
+            <section id="page-save" class="page active">
+                <div class="page-header">
+                    <div>
+                        <h1>存档</h1>
+                    </div>
+                </div>
+                <div class="save-page-body">
+                    <div class="save-import-card">
+                        <div class="save-import-head">
+                            <div class="save-import-icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M4 8.5 6.2 4h11.6L20 8.5"/>
+                                    <rect x="4" y="8.5" width="16" height="11" rx="1.8"/>
+                                    <path d="M9 12.5h6"/>
+                                </svg>
+                            </div>
+                            <div>
+                                <h2>选择存档文件</h2>
+                            </div>
+                        </div>
+                        <div class="save-import-actions">
+                            <button id="btn-select-save" class="btn btn-primary" onclick="selectSaveFile()">选择存档文件</button>
+                            <button id="btn-close-save" class="btn btn-ghost" onclick="closeSave()" disabled>关闭存档</button>
+                        </div>
+                        <div id="save-parsing" class="save-parsing hidden">
+                            <div class="spinner"></div>
+                            <div>
+                                <div class="parse-title">正在解析存档...</div>
+                                <div class="parse-desc">大型多人存档可能需要几秒钟，请稍候</div>
+                            </div>
+                        </div>
+                        <div id="save-empty" class="save-empty">尚未导入存档</div>
+                    </div>
+                    <div id="save-info" class="save-info-card hidden"></div>
+                </div>
+            </section>
+
+            <!-- 表格页 -->
+            <section id="page-table" class="page">
+                <div class="page-header table-header">
+                    <div class="page-title-block">
+                        <h1 id="table-title">国家信息表</h1>
+                        <p id="table-subtitle" class="page-subtitle">导入存档后自动生成</p>
+                    </div>
+                    <div class="page-actions">
+                        <div id="table-stats" class="table-stats"></div>
+                        <button id="btn-countries" class="btn btn-ghost" onclick="openCountryModal()" disabled>
+                            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+                                <circle cx="8" cy="5" r="2.6"/><path d="M2.6 14c.5-2.6 2.7-4.2 5.4-4.2s4.9 1.6 5.4 4.2"/>
+                            </svg>
+                            国家
+                        </button>
+                        <button id="btn-columns" class="btn btn-ghost" onclick="openColumnModal()" disabled>
+                            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+                                <rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M6.2 2.5v11M10 2.5v11"/>
+                            </svg>
+                            列
+                        </button>
+                        <button id="btn-table-export" class="btn btn-accent" onclick="exportCsv()" disabled>
+                            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+                                <path d="M8 2v8M5 7.2 8 10l3-2.8M2.5 12.5v.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-.5"/>
+                            </svg>
+                            导出 CSV
+                        </button>
+                    </div>
+                </div>
+                <div class="table-panel">
+                    <div id="table-wrap" class="table-wrap">
+                        <div id="empty-state" class="empty-state">
+                            <button class="btn btn-primary" onclick="switchTab('save')">前往存档页导入</button>
+                        </div>
+                        <table id="data-table" class="data-table hidden">
+                            <thead id="table-head"></thead>
+                            <tbody id="table-body"></tbody>
+                        </table>
+                    </div>
+                    <footer class="table-footer">
+                        <span id="table-footer-info">等待导入存档</span>
+                        <span class="table-footer-hint">左右滚动查看全部列 · 点击列头排序 · 悬停行末按钮可移除国家</span>
+                    </footer>
+                </div>
+            </section>
+
+            <!-- 战争页 -->
+            <section id="page-war" class="page">
+                <div class="page-header war-header">
+                    <div class="page-title-block">
+                        <h1>战争</h1>
+                        <p id="war-subtitle" class="page-subtitle">选择一场活跃或历史战争统计战损</p>
+                    </div>
+                    <div class="war-actions">
+                        <div id="side-toggle" class="side-toggle" onclick="toggleRedBlueSide()">
+                            <span id="side-toggle-label" class="side-toggle-label">
+                                <span class="side-toggle-red">红</span><span class="side-toggle-slash">/</span><span class="side-toggle-blue">蓝</span>
+                            </span>
+                            <div class="side-toggle-switch"></div>
+                        </div>
+                        <button id="btn-war-export-map" class="btn btn-primary" onclick="exportMap()" disabled>导出地图</button>
+                        <button id="btn-war-export" class="btn btn-accent" onclick="exportTableImage()" disabled>导出表格</button>
+                    </div>
+                </div>
+
+                <div class="war-body">
+                    <div class="war-settings">
+                        <div class="war-select-section">
+                            <div class="war-config-head">选择战争</div>
+                            <select id="war-select" class="war-select" onchange="onWarSelectChange()">
+                                <option value="">尚未载入存档</option>
+                            </select>
+                            <div id="war-meta" class="war-meta"></div>
+                        </div>
+                        <div class="war-config">
+                            <div class="war-config-head">参战方 TAG 配置</div>
+                            <div class="tag-columns">
+                                <div class="tag-column">
+                                    <div class="column-header">攻击方</div>
+                                    <div id="attacker-list" class="tag-list"></div>
+                                    <div class="column-actions">
+                                        <button class="btn btn-sm" onclick="openTagSelector('attacker')">＋</button>
+                                        <button class="btn btn-sm" onclick="removeSelectedTag('attacker')">－</button>
+                                    </div>
+                                </div>
+                                <div class="tag-column">
+                                    <div class="column-header">防守方</div>
+                                    <div id="defender-list" class="tag-list"></div>
+                                    <div class="column-actions">
+                                        <button class="btn btn-sm" onclick="openTagSelector('defender')">＋</button>
+                                        <button class="btn btn-sm" onclick="removeSelectedTag('defender')">－</button>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
-                    <!-- 防守方 -->
-                    <div class="tag-column">
-                        <div class="column-header">防守方</div>
-                        <div id="defender-list" class="tag-list"></div>
-                        <div class="column-actions">
-                            <button class="btn btn-sm" onclick="openTagSelector('defender')">＋</button>
-                            <button class="btn btn-sm" onclick="removeSelectedTag('defender')">－</button>
+                    <div class="war-preview">
+                        <div id="preview-content" class="preview-content">
+                            <div id="table-container">
+                                <div class="placeholder">选择战争后，战损表将在此显示</div>
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
-        </div>
-
-        <!-- 分隔线 -->
-        <div class="divider"></div>
-
-        <!-- 下半部分 - 预览区 -->
-        <div class="preview-panel">
-            <div class="preview-header">
-                <h2>战损表预览</h2>
-                <div class="export-buttons">
-                    <div id="side-toggle" class="side-toggle" onclick="toggleRedBlueSide()">
-                        <span id="side-toggle-label" class="side-toggle-label">
-                            <span class="side-toggle-red">红</span><span class="side-toggle-slash">/</span><span class="side-toggle-blue">蓝</span>
-                        </span>
-                        <div class="side-toggle-switch"></div>
-                    </div>
-                    <button id="btn-export-map" class="btn btn-primary" onclick="exportMap()" disabled>导出地图</button>
-                    <button id="btn-export" class="btn btn-accent" onclick="exportTableImage()" disabled>导出表格</button>
-                </div>
-            </div>
-            <div id="preview-content" class="preview-content">
-                <div id="table-container">
-                    <div class="placeholder">加载存档后，战损表将在此显示</div>
-                </div>
-            </div>
-        </div>
+            </section>
+        </main>
     </div>
 
-    <!-- TAG 选择器弹窗 -->
+    <!-- 战争 TAG 选择器弹窗 -->
     <div id="tag-selector-modal" class="modal hidden">
         <div class="modal-overlay" onclick="closeTagSelector()"></div>
         <div class="modal-content">
@@ -159,10 +257,66 @@
         </div>
     </div>
 
+    <!-- 国家选择弹窗 -->
+    <div id="country-modal" class="modal hidden">
+        <div class="modal-overlay" onclick="closeCountryModal()"></div>
+        <div class="modal-content modal-wide">
+            <div class="modal-header">
+                <div>
+                    <h3>管理国家</h3>
+                    <p class="modal-subtitle">勾选要显示在表格中的国家</p>
+                </div>
+                <button class="btn-close" onclick="closeCountryModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="modal-toolbar">
+                    <input type="text" id="country-search" class="search-input" placeholder="搜索国家名 / TAG / 玩家..." oninput="renderCountryList()">
+                    <label class="check-chip">
+                        <input type="checkbox" id="country-filter-player" onchange="renderCountryList()">
+                        <span>仅玩家国家</span>
+                    </label>
+                </div>
+                <div id="country-list" class="country-list"></div>
+            </div>
+            <div class="modal-footer">
+                <span id="country-count" class="modal-count">已选 0 个国家</span>
+                <div class="modal-footer-actions">
+                    <button class="btn btn-sm" onclick="selectAllPlayers()">全选玩家</button>
+                    <button class="btn btn-sm" onclick="clearCountries()">清空</button>
+                    <button class="btn btn-primary" onclick="closeCountryModal()">完成</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 列选择弹窗 -->
+    <div id="column-modal" class="modal hidden">
+        <div class="modal-overlay" onclick="closeColumnModal()"></div>
+        <div class="modal-content modal-wide">
+            <div class="modal-header">
+                <div>
+                    <h3>管理列</h3>
+                    <p class="modal-subtitle">勾选要在表格中展示的信息列</p>
+                </div>
+                <button class="btn-close" onclick="closeColumnModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="column-groups" class="column-groups"></div>
+            </div>
+            <div class="modal-footer">
+                <span id="column-count" class="modal-count">已选 0 列</span>
+                <div class="modal-footer-actions">
+                    <button class="btn btn-sm" onclick="resetColumns()">恢复默认</button>
+                    <button class="btn btn-primary" onclick="closeColumnModal()">完成</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- 错误弹窗 -->
     <div id="error-modal" class="modal hidden">
         <div class="modal-overlay" onclick="closeError()"></div>
-        <div class="modal-content modal-error">
+        <div class="modal-content modal-small">
             <div class="modal-header">
                 <h3>错误</h3>
                 <button class="btn-close" onclick="closeError()">&times;</button>
@@ -171,7 +325,7 @@
                 <div class="error-icon">⚠</div>
                 <p id="error-message" class="error-text"></p>
             </div>
-            <div class="modal-footer">
+            <div class="modal-footer modal-footer-right">
                 <button class="btn btn-primary" onclick="closeError()">确定</button>
             </div>
         </div>
@@ -180,7 +334,7 @@
     <!-- 信息弹窗 -->
     <div id="info-modal" class="modal hidden">
         <div class="modal-overlay" onclick="closeInfo()"></div>
-        <div class="modal-content modal-error">
+        <div class="modal-content modal-small">
             <div class="modal-header">
                 <h3 id="info-title">提示</h3>
                 <button class="btn-close" onclick="closeInfo()">&times;</button>
@@ -189,12 +343,15 @@
                 <div class="info-icon">✓</div>
                 <p id="info-message" class="info-text"></p>
             </div>
-            <div class="modal-footer">
+            <div class="modal-footer modal-footer-right">
                 <button class="btn btn-primary" onclick="closeInfo()">确定</button>
             </div>
         </div>
     </div>
 
+    <div id="toast" class="toast hidden"></div>
+
+    <script src="table.js"></script>
     <script src="app.js"></script>
 </body>
 </html>
