@@ -4,7 +4,8 @@
 
 用法:
     from eu4ct.render.map_renderer import render_map
-    render_map(provinces_dict, battles_dict, output_path)
+    render_map(provinces_dict, battles_dict, output_path,
+               dynamic_info=dynamic_info, country_colors=country_colors)
 
 battles_dict:
     key: prov_id (int)
@@ -26,8 +27,6 @@ from PIL import Image, ImageDraw
 from eu4ct.paths import get_assets_dir
 from eu4ct.data.color_to_prov_id import COLOR_TO_PROV_ID
 from eu4ct.data.prov_id_to_position import PROV_ID_TO_POSITION
-from eu4ct.data.tag_to_color import TAG_TO_COLOR
-from eu4ct.core.patterns import is_dynamic_tag
 from eu4ct.render.flag_loader import load_flag
 
 
@@ -188,15 +187,16 @@ def _draw_flag(img, flag_img, cx, cy):
     return (paste_x, paste_y, paste_x + fw, paste_y + fh)
 
 
-def render_map(provinces, battles, output_path, provinces_bmp_path=None, dynamic_info=None):
+def render_map(provinces, battles, output_path, provinces_bmp_path=None, dynamic_info=None, country_colors=None):
     """渲染地图
-    
+
     Args:
         provinces: 省份主权信息
         battles: 战役信息
         output_path: 输出路径
         provinces_bmp_path: provinces.bmp路径
-        dynamic_info: {动态TAG: {'name': 中文名, 'map_color': (R, G, B)}} 用于动态国家颜色显示
+        dynamic_info: {动态TAG: {'name': 中文名, 'map_color': (R, G, B)}} 用于动态国家名称/旗帜等
+        country_colors: {TAG: (R, G, B)} 存档中各国的地图颜色
     """
     if provinces_bmp_path is None:
         provinces_bmp_path = get_assets_dir('provinces.bmp')
@@ -240,20 +240,20 @@ def render_map(provinces, battles, output_path, provinces_bmp_path=None, dynamic
                 img_array[:, :, 2].astype(np.uint32)
 
     # 构建 prov_id -> (owner_color_int, controller_color_int) 映射
-    # 先构建 prov_id -> (owner_tag, controller_tag)
+    def tag_color(tag):
+        if country_colors:
+            color = country_colors.get(tag)
+            if color is not None:
+                return color
+        if dynamic_info and tag in dynamic_info:
+            return dynamic_info[tag]['map_color']
+        return None
+
     prov_owner_controller = {}
     for prov_id, (owner_tag, controller_tag) in provinces.items():
-        # 对动态TAG使用动态颜色，否则使用字典颜色
-        if dynamic_info and owner_tag in dynamic_info:
-            owner_color = dynamic_info[owner_tag]['map_color']
-        else:
-            owner_color = TAG_TO_COLOR.get(owner_tag)
-        
-        if dynamic_info and controller_tag in dynamic_info:
-            controller_color = dynamic_info[controller_tag]['map_color']
-        else:
-            controller_color = TAG_TO_COLOR.get(controller_tag)
-        
+        owner_color = tag_color(owner_tag)
+        controller_color = tag_color(controller_tag)
+
         owner_color_int = color_to_int(*owner_color) if owner_color else None
         controller_color_int = color_to_int(*controller_color) if controller_color else None
         prov_owner_controller[prov_id] = (owner_color_int, controller_color_int, owner_tag, controller_tag)

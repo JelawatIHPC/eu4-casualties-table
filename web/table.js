@@ -91,7 +91,6 @@ function clearTableData() {
     document.getElementById('table-title').textContent = '国家信息表';
     document.getElementById('table-subtitle').textContent = '导入存档后自动生成';
     document.getElementById('table-stats').innerHTML = '';
-    document.getElementById('table-footer-info').textContent = '等待导入存档';
     document.getElementById('table-head').innerHTML = '';
     document.getElementById('table-body').innerHTML = '';
     document.getElementById('data-table').classList.add('hidden');
@@ -236,7 +235,6 @@ function renderTable() {
         setEmptyState();
         empty.classList.remove('hidden');
         table.classList.add('hidden');
-        document.getElementById('table-footer-info').textContent = '等待导入存档';
         document.getElementById('table-stats').innerHTML = '';
         return;
     }
@@ -246,8 +244,6 @@ function renderTable() {
         setEmptyState();
         empty.classList.remove('hidden');
         table.classList.add('hidden');
-        document.getElementById('table-footer-info').textContent =
-            `已载入 ${tableState.data.save.filename}，尚未选择国家`;
         document.getElementById('table-stats').innerHTML =
             `<span class="chip">${tableState.columns.length} 列</span>`;
         return;
@@ -318,122 +314,29 @@ function renderTable() {
         <span class="chip">${tableState.columns.length} 列</span>
         ${tableState.data.save.multiplayer ? '<span class="chip">多人局</span>' : '<span class="chip">单人局</span>'}
     `;
-    document.getElementById('table-footer-info').textContent =
-        `共 ${rows.length} 行 · ${tableState.columns.length} 列 · 存档 ${tableState.data.save.date || '—'}`;
 }
 
 /* ============================================================================
    国家的增删
    ============================================================================ */
 
+const tableCountrySelector = createCountrySelector({
+    title: '管理国家',
+    subtitle: '勾选要显示在表格中的国家',
+    countries: () => (tableState.data ? tableState.data.countries || [] : []),
+    getSelected: () => tableState.tagSet,
+    onChange: () => renderTable(),
+});
+
 function openCountryModal() {
     if (!tableState.data) return;
-    document.getElementById('country-modal').classList.remove('hidden');
-    const search = document.getElementById('country-search');
-    search.value = '';
-    renderCountryList();
-    setTimeout(() => search.focus(), 30);
-}
-
-function closeCountryModal() {
-    document.getElementById('country-modal').classList.add('hidden');
-}
-
-function renderCountryList() {
-    const list = document.getElementById('country-list');
-    if (!tableState.data) return;
-
-    const search = document.getElementById('country-search').value.trim().toLowerCase();
-    const onlyPlayers = document.getElementById('country-filter-player').checked;
-
-    const items = (tableState.data.countries || []).filter((country) => {
-        if (country.isAlive === false) return false;
-        if (onlyPlayers && !country.isPlayer) return false;
-        if (!search) return true;
-        return (
-            String(country.name).toLowerCase().includes(search) ||
-            String(country.tag).toLowerCase().includes(search) ||
-            String(country.playerName || '').toLowerCase().includes(search)
-        );
-    });
-
-    items.sort((a, b) => {
-        const pa = tableState.tagSet.has(a.tag) ? 1 : 0;
-        const pb = tableState.tagSet.has(b.tag) ? 1 : 0;
-        if (pa !== pb) return pb - pa;
-        if (a.isPlayer !== b.isPlayer) return a.isPlayer ? -1 : 1;
-        const da = a.metrics ? a.metrics.development : 0;
-        const db = b.metrics ? b.metrics.development : 0;
-        return db - da;
-    });
-
-    const parts = [];
-    for (const country of items) {
-        const checked = tableState.tagSet.has(country.tag);
-        const color = Array.isArray(country.color) ? country.color : [128, 128, 128];
-        const dev = country.metrics && Number.isFinite(Number(country.metrics.development))
-            ? Math.round(Number(country.metrics.development)).toLocaleString('zh-CN')
-            : '—';
-        parts.push(`<label class="country-row${checked ? ' checked' : ''}" data-tag="${esc(country.tag)}">
-            <input type="checkbox" ${checked ? 'checked' : ''}>
-            <span class="swatch" style="background:rgb(${color[0]}, ${color[1]}, ${color[2]})"></span>
-            <span class="row-name">${esc(country.name)}</span>
-            <span class="row-tag">${esc(country.tag)}</span>
-            ${country.playerName ? `<span class="row-player">${esc(country.playerName)}</span>` : ''}
-            <span class="row-meta">
-                ${country.isPlayer ? '<span class="player-badge">玩家</span>' : ''}
-                <span class="row-dev">发展度 ${dev}</span>
-            </span>
-        </label>`);
-    }
-
-    list.innerHTML = parts.length
-        ? parts.join('')
-        : '<div class="save-placeholder" style="padding:18px;text-align:center;">没有匹配的国家</div>';
-    updateCountryCount();
-}
-
-function updateCountryCount() {
-    document.getElementById('country-count').textContent = `已选 ${tableState.tagSet.size} 个国家`;
-}
-
-function toggleCountry(tag) {
-    if (tableState.tagSet.has(tag)) {
-        tableState.tagSet.delete(tag);
-    } else {
-        tableState.tagSet.add(tag);
-    }
-    const row = document.querySelector(`.country-row[data-tag="${CSS.escape(tag)}"]`);
-    if (row) {
-        row.classList.toggle('checked', tableState.tagSet.has(tag));
-        const checkbox = row.querySelector('input[type="checkbox"]');
-        if (checkbox) checkbox.checked = tableState.tagSet.has(tag);
-    }
-    updateCountryCount();
-    renderTable();
+    tableCountrySelector.open();
 }
 
 function removeCountry(tag) {
     tableState.tagSet.delete(tag);
     renderTable();
-    if (!document.getElementById('country-modal').classList.contains('hidden')) {
-        renderCountryList();
-    }
-}
-
-function selectAllPlayers() {
-    const players = tableState.data ? (tableState.data.players || []) : [];
-    for (const player of players) {
-        if (tableState.countryMap.has(player.tag)) tableState.tagSet.add(player.tag);
-    }
-    renderCountryList();
-    renderTable();
-}
-
-function clearCountries() {
-    tableState.tagSet.clear();
-    renderCountryList();
-    renderTable();
+    tableCountrySelector.refresh();
 }
 
 /* ============================================================================
@@ -554,17 +457,6 @@ async function exportCsv() {
    ============================================================================ */
 
 function bindTableEvents() {
-    const countryList = document.getElementById('country-list');
-    if (countryList) {
-        countryList.addEventListener('click', (e) => {
-            const row = e.target.closest('.country-row');
-            if (!row) return;
-            e.preventDefault();
-            const tag = row.getAttribute('data-tag');
-            if (tag) toggleCountry(tag);
-        });
-    }
-
     const columnGroups = document.getElementById('column-groups');
     if (columnGroups) {
         columnGroups.addEventListener('click', (e) => {

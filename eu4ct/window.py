@@ -21,7 +21,7 @@ def create_window():
     index_path = os.path.join(get_web_dir(), 'index.html')
 
     window = webview.create_window(
-        title='EU4 战损与国家信息',
+        title='EU4 CASUALTIES TABLE',
         url=index_path,
         js_api=api,
         width=1024,

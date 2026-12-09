@@ -17,15 +17,10 @@ let attackerTags = [];         // 攻击方 TAG 列表（按战损降序）
 let defenderTags = [];         // 防守方 TAG 列表（按战损降序）
 let tagNames = {};             // TAG→中文名映射（含动态 TAG）
 let duplicateNames = {};       // 中文名重复的 TAG 映射 {name: [tag1, tag2]}
-let selectorScope = {          // TAG 选择器的可选范围（仅战争参加者）
+let selectorScope = {          // 国家选择器的可选范围（仅战争参加者）
     attacker: null,
     defender: null
 };
-let selectedTag = {            // 当前选中项
-    attacker: -1,
-    defender: -1
-};
-let tagSelectorSide = null;    // TAG 选择器打开时的目标方
 let debounceTimer = null;      // 防抖定时器
 let isRedBlueSwapped = false;  // 红蓝方切换状态（默认：攻击方=红，防守方=蓝）
 
@@ -215,8 +210,14 @@ function gameReadyStatus() {
         + '<span class="game-status-hint">地图与旗帜文件已安装</span>';
 }
 
+function normalizeGamePath(path) {
+    if (!path) return '';
+    // 盘符统一大写，例如 d:\Games -> D:\Games
+    return path.replace(/^([a-z]):/, (_, drive) => drive.toUpperCase() + ':');
+}
+
 function setGamePath(path) {
-    gamePath = path || '';
+    gamePath = normalizeGamePath(path);
     const input = document.getElementById('game-path');
     if (input) {
         input.value = gamePath;
@@ -550,8 +551,6 @@ async function applyWarSummary(summary) {
     defenderTags = (summary.defenders || []).slice();
     selectorScope.attacker = summary.all_attacker_tags ? new Set(summary.all_attacker_tags) : null;
     selectorScope.defender = summary.all_defender_tags ? new Set(summary.all_defender_tags) : null;
-    selectedTag.attacker = -1;
-    selectedTag.defender = -1;
 
     const select = document.getElementById('war-select');
     if (summary.id) {
@@ -561,6 +560,7 @@ async function applyWarSummary(summary) {
 
     renderTagList('attacker');
     renderTagList('defender');
+    setWarCountryButtonsEnabled(true);
     renderWarMeta();
     updatePreview();
 }
@@ -573,12 +573,11 @@ function clearWarView() {
     duplicateNames = {};
     selectorScope.attacker = null;
     selectorScope.defender = null;
-    selectedTag.attacker = -1;
-    selectedTag.defender = -1;
 
     renderWarOptions();
     renderTagList('attacker');
     renderTagList('defender');
+    setWarCountryButtonsEnabled(false);
     renderWarMeta();
 
     document.getElementById('table-container').innerHTML =
@@ -621,17 +620,16 @@ function renderTagList(side) {
         placeholder.style.color = 'var(--text-muted)';
         placeholder.style.fontStyle = 'italic';
         placeholder.style.cursor = 'default';
-        placeholder.textContent = '点击 [＋] 添加';
+        placeholder.textContent = side === 'attacker'
+            ? '点击上方「攻击方」按钮添加'
+            : '点击上方「防守方」按钮添加';
         listEl.appendChild(placeholder);
         return;
     }
 
-    tags.forEach((tag, index) => {
+    tags.forEach((tag) => {
         const item = document.createElement('div');
         item.className = 'tag-item';
-        if (selectedTag[side] === index) {
-            item.classList.add('selected');
-        }
 
         const nameSpan = document.createElement('span');
         nameSpan.className = 'tag-name';
@@ -646,31 +644,43 @@ function renderTagList(side) {
             item.appendChild(suffix);
         }
 
-        item.onclick = () => selectTagItem(side, index);
         listEl.appendChild(item);
     });
 }
 
-function selectTagItem(side, index) {
-    if (selectedTag[side] === index) {
-        selectedTag[side] = -1;
-    } else {
-        selectedTag[side] = index;
+function setWarCountryButtonsEnabled(enabled) {
+    for (const side of ['attacker', 'defender']) {
+        const button = document.getElementById(`btn-${side}-countries`);
+        if (button) button.disabled = !enabled;
     }
-    renderTagList(side);
 }
 
-function removeSelectedTag(side) {
-    const index = selectedTag[side];
-    if (index < 0) return;
-    if (!saveReady) return;
+function openWarCountrySelector(side) {
+    if (!saveReady || !warSummary) return;
 
     const tags = side === 'attacker' ? attackerTags : defenderTags;
-    tags.splice(index, 1);
-    selectedTag[side] = -1;
+    const scope = selectorScope[side];
+    const countries = tableState.data ? (tableState.data.countries || []) : [];
+    const available = scope ? countries.filter((country) => scope.has(country.tag)) : countries;
 
-    renderTagList(side);
-    debouncedUpdatePreview();
+    const selector = createCountrySelector({
+        title: side === 'attacker' ? '管理攻击方' : '管理防守方',
+        subtitle: '勾选要计入战损统计的国家',
+        countries: available,
+        disabledTags: () => new Set(side === 'attacker' ? defenderTags : attackerTags),
+        selected: new Set(tags),
+        onChange: (selected) => {
+            const nextTags = [...selected];
+            if (side === 'attacker') {
+                attackerTags = nextTags;
+            } else {
+                defenderTags = nextTags;
+            }
+            renderTagList(side);
+            debouncedUpdatePreview();
+        },
+    });
+    selector.open();
 }
 
 // ============================================================================
@@ -684,101 +694,6 @@ function getDisplayName(tag) {
 function isDuplicateName(tag) {
     const name = getDisplayName(tag);
     return duplicateNames[name] && duplicateNames[name].length > 1;
-}
-
-// ============================================================================
-// TAG 选择器
-// ============================================================================
-
-function openTagSelector(side) {
-    if (!saveReady || !warSummary) return;
-    tagSelectorSide = side;
-    const modal = document.getElementById('tag-selector-modal');
-    const title = document.getElementById('tag-selector-title');
-    title.textContent = side === 'attacker' ? '添加攻击方 TAG' : '添加防守方 TAG';
-
-    document.getElementById('tag-search').value = '';
-    renderTagSelectorList();
-
-    modal.classList.remove('hidden');
-    document.getElementById('tag-search').focus();
-}
-
-function closeTagSelector() {
-    document.getElementById('tag-selector-modal').classList.add('hidden');
-    tagSelectorSide = null;
-}
-
-function filterTagList() {
-    renderTagSelectorList();
-}
-
-function renderTagSelectorList() {
-    const listEl = document.getElementById('tag-selector-list');
-    const searchText = document.getElementById('tag-search').value.toLowerCase().trim();
-
-    const scope = tagSelectorSide ? selectorScope[tagSelectorSide] : null;
-    let entries = Object.entries(tagNames);
-
-    if (scope) {
-        entries = entries.filter(([tag]) => scope.has(tag));
-    }
-
-    let filtered = entries;
-    if (searchText) {
-        filtered = entries.filter(([tag, name]) => {
-            return name.toLowerCase().includes(searchText) ||
-                   tag.toLowerCase().includes(searchText);
-        });
-    }
-
-    filtered.sort((a, b) => a[1].localeCompare(b[1], 'zh-CN'));
-
-    const usedTags = new Set([...attackerTags, ...defenderTags]);
-
-    listEl.innerHTML = '';
-    filtered.forEach(([tag, name]) => {
-        const item = document.createElement('div');
-        item.className = 'tag-selector-item';
-
-        if (usedTags.has(tag)) {
-            item.classList.add('disabled');
-        }
-
-        const nameSpan = document.createElement('span');
-        nameSpan.className = 'selector-name';
-        if (duplicateNames[name] && duplicateNames[name].length > 1) {
-            nameSpan.textContent = name + ' (' + tag + ')';
-        } else {
-            nameSpan.textContent = name;
-        }
-
-        const tagSpan = document.createElement('span');
-        tagSpan.className = 'selector-tag';
-        tagSpan.textContent = tag;
-
-        item.appendChild(nameSpan);
-        item.appendChild(tagSpan);
-
-        if (!usedTags.has(tag)) {
-            item.onclick = () => addTagFromSelector(tag);
-        }
-
-        listEl.appendChild(item);
-    });
-}
-
-function addTagFromSelector(tag) {
-    if (!tagSelectorSide) return;
-
-    const tags = tagSelectorSide === 'attacker' ? attackerTags : defenderTags;
-    if (!tags.includes(tag)) {
-        tags.push(tag);
-        renderTagList(tagSelectorSide);
-        debouncedUpdatePreview();
-    }
-
-    closeTagSelector();
 }
 
 // ============================================================================
@@ -815,8 +730,6 @@ async function updatePreview() {
 
         attackerTags = result.sorted_attacker_tags;
         defenderTags = result.sorted_defender_tags;
-        selectedTag.attacker = -1;
-        selectedTag.defender = -1;
         renderTagList('attacker');
         renderTagList('defender');
 
@@ -996,8 +909,6 @@ document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
         closeError();
         closeInfo();
-        closeTagSelector();
-        closeCountryModal();
         closeColumnModal();
     }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'o') {

@@ -567,7 +567,17 @@ class Api:
                 return None
 
             output_path = result[0]
-            render_map(provinces_dict, battles_dict, output_path, dynamic_info=self.parser.dynamic_info)
+            country_colors = {
+                tag: country['color']
+                for tag, country in self.parser.countries.items()
+            }
+            render_map(
+                provinces_dict,
+                battles_dict,
+                output_path,
+                dynamic_info=self.parser.dynamic_info,
+                country_colors=country_colors,
+            )
             return output_path
 
         except SaveLoadError:

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EU4 战损与国家信息</title>
+    <title>EU4 CASUALTIES TABLE</title>
     <link rel="stylesheet" href="style.css">
     <script>
         // 在 CSS 渲染前立即应用已保存的主题，防止闪烁
@@ -25,7 +25,8 @@
     <!-- 自定义标题栏 -->
     <div id="titlebar" class="titlebar pywebview-drag-region">
         <div class="titlebar-brand">
-            <span class="brand-title">EU4 战损与国家信息</span>
+            <span class="brand-title">EU4 CASUALTIES TABLE</span>
+            <span class="brand-version">V0.2.0鼠鼠</span>
         </div>
         <div class="titlebar-controls">
             <button id="titlebar-theme" class="titlebar-ctrl" onclick="cycleTheme()">
@@ -178,10 +179,6 @@
                             <tbody id="table-body"></tbody>
                         </table>
                     </div>
-                    <footer class="table-footer">
-                        <span id="table-footer-info">等待导入存档</span>
-                        <span class="table-footer-hint">左右滚动查看全部列 · 点击列头排序 · 悬停行末按钮可移除国家</span>
-                    </footer>
                 </div>
             </section>
 
@@ -217,20 +214,26 @@
                             <div class="war-config-head">参战方 TAG 配置</div>
                             <div class="tag-columns">
                                 <div class="tag-column">
-                                    <div class="column-header">攻击方</div>
-                                    <div id="attacker-list" class="tag-list"></div>
                                     <div class="column-actions">
-                                        <button class="btn btn-sm" onclick="openTagSelector('attacker')">＋</button>
-                                        <button class="btn btn-sm" onclick="removeSelectedTag('attacker')">－</button>
+                                        <button id="btn-attacker-countries" class="btn btn-ghost" onclick="openWarCountrySelector('attacker')" disabled>
+                                            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+                                                <circle cx="8" cy="5" r="2.6"/><path d="M2.6 14c.5-2.6 2.7-4.2 5.4-4.2s4.9 1.6 5.4 4.2"/>
+                                            </svg>
+                                            攻击方
+                                        </button>
                                     </div>
+                                    <div id="attacker-list" class="tag-list"></div>
                                 </div>
                                 <div class="tag-column">
-                                    <div class="column-header">防守方</div>
-                                    <div id="defender-list" class="tag-list"></div>
                                     <div class="column-actions">
-                                        <button class="btn btn-sm" onclick="openTagSelector('defender')">＋</button>
-                                        <button class="btn btn-sm" onclick="removeSelectedTag('defender')">－</button>
+                                        <button id="btn-defender-countries" class="btn btn-ghost" onclick="openWarCountrySelector('defender')" disabled>
+                                            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+                                                <circle cx="8" cy="5" r="2.6"/><path d="M2.6 14c.5-2.6 2.7-4.2 5.4-4.2s4.9 1.6 5.4 4.2"/>
+                                            </svg>
+                                            防守方
+                                        </button>
                                     </div>
+                                    <div id="defender-list" class="tag-list"></div>
                                 </div>
                             </div>
                         </div>
@@ -247,48 +250,33 @@
         </main>
     </div>
 
-    <!-- 战争 TAG 选择器弹窗 -->
-    <div id="tag-selector-modal" class="modal hidden">
-        <div class="modal-overlay" onclick="closeTagSelector()"></div>
-        <div class="modal-content">
-            <div class="modal-header">
-                <h3 id="tag-selector-title">选择 TAG</h3>
-                <button class="btn-close" onclick="closeTagSelector()">&times;</button>
-            </div>
-            <div class="modal-body">
-                <input type="text" id="tag-search" class="search-input" placeholder="搜索国家名或 TAG..." oninput="filterTagList()">
-                <div id="tag-selector-list" class="tag-selector-list"></div>
-            </div>
-        </div>
-    </div>
-
-    <!-- 国家选择弹窗 -->
-    <div id="country-modal" class="modal hidden">
-        <div class="modal-overlay" onclick="closeCountryModal()"></div>
+    <!-- 国家选择器弹窗（表格 / 战争共用） -->
+    <div id="country-selector-modal" class="modal hidden">
+        <div class="modal-overlay" data-selector-close></div>
         <div class="modal-content modal-wide">
             <div class="modal-header">
                 <div>
-                    <h3>管理国家</h3>
-                    <p class="modal-subtitle">勾选要显示在表格中的国家</p>
+                    <h3 id="country-selector-title">管理国家</h3>
+                    <p id="country-selector-subtitle" class="modal-subtitle">勾选要显示在表格中的国家</p>
                 </div>
-                <button class="btn-close" onclick="closeCountryModal()">&times;</button>
+                <button class="btn-close" data-selector-close>&times;</button>
             </div>
             <div class="modal-body">
                 <div class="modal-toolbar">
-                    <input type="text" id="country-search" class="search-input" placeholder="搜索国家名 / TAG / 玩家..." oninput="renderCountryList()">
+                    <input type="text" id="country-selector-search" class="search-input" placeholder="搜索国家名 / TAG / 玩家...">
                     <label class="check-chip">
-                        <input type="checkbox" id="country-filter-player" onchange="renderCountryList()">
+                        <input type="checkbox" id="country-selector-players">
                         <span>仅玩家国家</span>
                     </label>
                 </div>
-                <div id="country-list" class="country-list"></div>
+                <div id="country-selector-list" class="country-list"></div>
             </div>
             <div class="modal-footer">
-                <span id="country-count" class="modal-count">已选 0 个国家</span>
+                <span id="country-selector-count" class="modal-count">已选 0 个国家</span>
                 <div class="modal-footer-actions">
-                    <button class="btn btn-sm" onclick="selectAllPlayers()">全选玩家</button>
-                    <button class="btn btn-sm" onclick="clearCountries()">清空</button>
-                    <button class="btn btn-primary" onclick="closeCountryModal()">完成</button>
+                    <button class="btn btn-sm" data-selector-all-players>全选玩家</button>
+                    <button class="btn btn-sm" data-selector-clear>清空</button>
+                    <button class="btn btn-primary" data-selector-close>完成</button>
                 </div>
             </div>
         </div>
@@ -356,6 +344,7 @@
 
     <div id="toast" class="toast hidden"></div>
 
+    <script src="country-selector.js"></script>
     <script src="table.js"></script>
     <script src="app.js"></script>
 </body>
