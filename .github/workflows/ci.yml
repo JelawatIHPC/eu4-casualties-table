@@ -30,4 +30,4 @@ jobs:
 
       - name: Import smoke test
         run: |
-          python -c "import eu4ct.core.parser, eu4ct.core.analyzer, eu4ct.render.report_renderer, eu4ct.render.map_renderer, eu4ct.render.flag_loader, eu4ct.installer, eu4ct.paths; print('imports ok')"
+          python -c "import eu4ct.parser, eu4ct.core.analyzer, eu4ct.core.cache, eu4ct.core.metrics, eu4ct.render.report_renderer, eu4ct.render.map_renderer, eu4ct.render.flag_loader, eu4ct.installer, eu4ct.paths, eu4ct.api; print('imports ok')"
