@@ -528,7 +528,6 @@ button, input, select {
     background: var(--bg-secondary);
     border: 1px solid var(--border-color);
     border-radius: 14px;
-    box-shadow: 0 8px 24px var(--shadow-modal);
 }
 
 .save-import-head {
@@ -568,6 +567,102 @@ button, input, select {
 .save-import-actions {
     display: flex;
     gap: 10px;
+}
+
+.game-search {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    background: var(--bg-card);
+    border: 1px dashed var(--border-color);
+    border-radius: 10px;
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+.game-path-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.game-path-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.game-path-input {
+    flex: 1;
+    min-width: 0;
+    padding: 9px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 9px;
+    background: var(--bg-card);
+    color: var(--text-primary);
+    font-size: 12.5px;
+    font-family: var(--font-family);
+    outline: none;
+    text-overflow: ellipsis;
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+.game-path-input::placeholder {
+    color: var(--text-muted);
+}
+
+.game-path-input:focus {
+    border-color: var(--accent);
+}
+
+.game-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-height: 18px;
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.game-status .spinner {
+    width: 14px;
+    height: 14px;
+    border-width: 2px;
+}
+
+.game-status-ok {
+    color: var(--accent-green);
+    font-weight: 700;
+}
+
+.game-status-hint {
+    color: var(--text-muted);
+}
+
+.game-status-error {
+    color: var(--accent-red);
+}
+
+.game-status-warn {
+    color: var(--text-muted);
+}
+
+.game-status-retry {
+    border: none;
+    background: transparent;
+    padding: 0;
+    color: var(--accent);
+    font-family: var(--font-family);
+    font-size: 12px;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.game-status-retry:hover {
+    color: var(--accent-hover);
 }
 
 .save-parsing {
@@ -1736,126 +1831,6 @@ tr:hover .row-remove {
     border-top-color: var(--accent);
     border-radius: 50%;
     animation: spin 0.8s linear infinite;
-}
-
-/* ============================================================================
-   安装界面
-   ============================================================================ */
-
-.install-overlay {
-    position: fixed;
-    top: 38px;
-    left: 0;
-    width: 100%;
-    height: calc(100% - 38px);
-    z-index: 9998;
-    background: var(--bg-primary);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-direction: column;
-}
-
-.install-overlay.fade-out {
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.3s ease;
-}
-
-.install-content {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 16px;
-    width: 420px;
-}
-
-.install-icon {
-    font-size: 48px;
-    color: var(--accent);
-    margin-bottom: 4px;
-}
-
-.install-title {
-    font-size: 20px;
-    font-weight: 700;
-    color: var(--text-primary);
-}
-
-.install-desc {
-    font-size: 14px;
-    color: var(--text-secondary);
-    text-align: center;
-    line-height: 1.6;
-}
-
-.install-path-row {
-    display: flex;
-    gap: 8px;
-    width: 100%;
-    align-items: center;
-}
-
-.install-path-input {
-    flex: 1;
-    padding: 8px 12px;
-    border: 1px solid var(--border-color);
-    border-radius: 6px;
-    background: var(--bg-card);
-    color: var(--text-primary);
-    font-size: 13px;
-    font-family: var(--font-family);
-    outline: none;
-    min-width: 0;
-}
-
-.install-path-input:focus {
-    border-color: var(--accent);
-}
-
-.install-hint {
-    font-size: 12px;
-    color: var(--text-muted);
-    align-self: flex-start;
-}
-
-.install-btn {
-    width: 100%;
-    margin-top: 4px;
-    padding: 10px 16px;
-    font-size: 15px;
-    background: var(--accent);
-    color: #ffffff;
-}
-
-.install-btn:hover:not(:disabled) {
-    background: var(--accent-hover);
-}
-
-.install-skip {
-    border: none;
-    background: transparent;
-    color: var(--text-muted);
-    font-size: 12px;
-    font-family: var(--font-family);
-    cursor: pointer;
-    padding: 4px 8px;
-    border-radius: 6px;
-    transition: color 0.15s, background 0.15s;
-}
-
-.install-skip:hover {
-    color: var(--text-secondary);
-    background: var(--bg-hover);
-}
-
-.install-progress {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: var(--accent);
-    font-size: 13px;
-    margin-top: 4px;
 }
 
 /* ============================================================================

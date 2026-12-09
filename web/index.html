@@ -22,27 +22,6 @@
         </div>
     </div>
 
-    <!-- 安装界面：首次启动时显示 -->
-    <div id="install-overlay" class="install-overlay hidden">
-        <div class="install-content">
-            <div class="install-icon">⚙</div>
-            <h2 class="install-title">安装资源文件</h2>
-            <p class="install-desc">应用首次运行，需要从 EU4 游戏目录复制地图和旗帜资源文件</p>
-            <div class="install-path-row">
-                <input id="install-path" class="install-path-input" type="text"
-                       placeholder="请选择 EU4 游戏目录..." readonly>
-                <button id="install-browse-btn" class="btn btn-primary" onclick="browseGameDir()">浏览</button>
-            </div>
-            <p class="install-hint">请选择包含 eu4.exe 的文件夹，可通过 Steam “浏览本地文件” 查看</p>
-            <button id="install-btn" class="btn btn-accent install-btn" onclick="startInstall()" disabled>开始安装</button>
-            <button class="install-skip" onclick="skipInstall()">稍后安装（地图导出将不可用）</button>
-            <div id="install-progress" class="install-progress hidden">
-                <div class="spinner"></div>
-                <span id="install-status">正在安装...</span>
-            </div>
-        </div>
-    </div>
-
     <!-- 自定义标题栏 -->
     <div id="titlebar" class="titlebar pywebview-drag-region">
         <div class="titlebar-brand">
@@ -104,6 +83,32 @@
                     </div>
                 </div>
                 <div class="save-page-body">
+                    <div class="save-import-card game-path-card">
+                        <div class="save-import-head">
+                            <div class="save-import-icon">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M3.5 6.5a2 2 0 0 1 2-2h3.2l1.7 2h8.1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>
+                                    <path d="M3.5 9.5h17"/>
+                                </svg>
+                            </div>
+                            <div>
+                                <h2>选择游戏路径</h2>
+                                <p>启动时自动搜索 Steam 游戏库，用于读取地图与旗帜资源</p>
+                            </div>
+                        </div>
+                        <div id="game-search" class="game-search">
+                            <div class="spinner"></div>
+                            <span>正在搜索游戏……</span>
+                        </div>
+                        <div id="game-path-panel" class="game-path-panel hidden">
+                            <div class="game-path-row">
+                                <input id="game-path" class="game-path-input" type="text"
+                                       placeholder="未找到游戏，请选择包含 eu4.exe 的文件夹" readonly>
+                                <button id="btn-select-game" class="btn btn-primary" onclick="browseGameDir()">选择文件夹</button>
+                            </div>
+                            <div id="game-status" class="game-status"></div>
+                        </div>
+                    </div>
                     <div class="save-import-card">
                         <div class="save-import-head">
                             <div class="save-import-icon">

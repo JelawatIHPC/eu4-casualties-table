@@ -185,94 +185,120 @@ window.addEventListener('pywebviewready', async function() {
     }
 
     setTabsEnabled(false);
-    checkInstallation();
+    searchGameDirectory();
 });
 
 // ============================================================================
-// 安装界面
+// 游戏路径
 // ============================================================================
 
-let _installGameDir = null;
+let gamePath = '';
+let gameInstalled = false;
+let gameInstalling = false;
 
-async function checkInstallation() {
+function showGameSearching(searching) {
+    const search = document.getElementById('game-search');
+    const panel = document.getElementById('game-path-panel');
+    if (search) search.classList.toggle('hidden', !searching);
+    if (panel) panel.classList.toggle('hidden', searching);
+}
+
+function setGameStatus(html, className) {
+    const el = document.getElementById('game-status');
+    if (!el) return;
+    el.className = 'game-status' + (className ? ' ' + className : '');
+    el.innerHTML = html;
+}
+
+function gameReadyStatus() {
+    return '<span class="game-status-ok">✓ 资源已就绪</span>'
+        + '<span class="game-status-hint">地图与旗帜文件已安装</span>';
+}
+
+function setGamePath(path) {
+    gamePath = path || '';
+    const input = document.getElementById('game-path');
+    if (input) {
+        input.value = gamePath;
+        input.title = gamePath;
+    }
+}
+
+async function searchGameDirectory() {
+    showGameSearching(true);
+    setGameStatus('');
+
     try {
-        const installed = await callApi('check_installed');
-        if (!installed) {
-            showInstallOverlay();
+        // 至少展示一小段搜索动画，避免启动时状态一闪而过
+        const [result] = await Promise.all([
+            callApi('search_game_directory'),
+            new Promise(resolve => setTimeout(resolve, 500)),
+        ]);
+        setGamePath(result && result.path);
+        gameInstalled = !!(result && result.installed);
+        showGameSearching(false);
+
+        if (gameInstalled) {
+            setGameStatus(gameReadyStatus());
+        } else if (gamePath) {
+            await installGameResources();
+        } else {
+            setGameStatus('未找到《欧陆风云4》，请手动选择包含 eu4.exe 的游戏目录。', 'game-status-warn');
         }
     } catch (e) {
-        // ignore
+        showGameSearching(false);
+        setGameStatus(escapeHtml(e.message || String(e)), 'game-status-error');
     }
-}
-
-function showInstallOverlay() {
-    const overlay = document.getElementById('install-overlay');
-    if (overlay) {
-        overlay.classList.remove('hidden');
-    }
-}
-
-function hideInstallOverlay() {
-    const overlay = document.getElementById('install-overlay');
-    if (overlay) {
-        overlay.classList.add('fade-out');
-        setTimeout(() => { overlay.remove(); }, 350);
-    }
-}
-
-function skipInstall() {
-    hideInstallOverlay();
-    setTimeout(() => {
-        showToast('已跳过资源安装：表格与战争统计可用，地图导出需要安装资源');
-    }, 280);
 }
 
 async function browseGameDir() {
+    if (gameInstalling) return;
+
     try {
         const dirPath = await callApi('select_game_directory');
-        if (dirPath) {
-            _installGameDir = dirPath;
-            document.getElementById('install-path').value = dirPath;
-            document.getElementById('install-btn').disabled = false;
+        if (!dirPath) return;
+        setGamePath(dirPath);
+
+        if (gameInstalled) {
+            setGameStatus(gameReadyStatus());
+        } else {
+            await installGameResources();
         }
     } catch (e) {
-        showError(e.message || String(e));
+        setGameStatus(escapeHtml(e.message || String(e)), 'game-status-error');
     }
 }
 
-async function startInstall() {
-    if (!_installGameDir) return;
+async function installGameResources() {
+    if (!gamePath || gameInstalling) return;
 
-    const btn = document.getElementById('install-btn');
-    const browseBtn = document.getElementById('install-browse-btn');
-    const progress = document.getElementById('install-progress');
-    const statusEl = document.getElementById('install-status');
-
-    btn.disabled = true;
-    browseBtn.disabled = true;
-    progress.classList.remove('hidden');
-    statusEl.textContent = '正在复制资源文件...';
+    const selectBtn = document.getElementById('btn-select-game');
+    gameInstalling = true;
+    if (selectBtn) selectBtn.disabled = true;
+    setGameStatus('<span class="spinner"></span><span>正在复制游戏资源……</span>');
 
     try {
-        const result = await callApi('perform_installation', _installGameDir);
-        if (result.success) {
-            statusEl.textContent = '安装完成！';
-            setTimeout(() => {
-                hideInstallOverlay();
-            }, 800);
+        const result = await callApi('perform_installation', gamePath);
+        if (result && result.success) {
+            gameInstalled = true;
+            setGameStatus(gameReadyStatus());
         } else {
-            statusEl.textContent = '';
-            progress.classList.add('hidden');
-            btn.disabled = false;
-            browseBtn.disabled = false;
-            showError(result.error || '安装失败');
+            gameInstalled = false;
+            const message = (result && result.error) || '安装资源文件失败';
+            setGameStatus(
+                '<span class="game-status-error">' + escapeHtml(message) + '</span>' +
+                '<button class="game-status-retry" onclick="installGameResources()">重试</button>'
+            );
         }
     } catch (e) {
-        statusEl.textContent = '';
-        progress.classList.add('hidden');
-        btn.disabled = false;
-        browseBtn.disabled = false;
-        showError(e.message || String(e));
+        gameInstalled = false;
+        setGameStatus(
+            '<span class="game-status-error">' + escapeHtml(e.message || String(e)) + '</span>' +
+            '<button class="game-status-retry" onclick="installGameResources()">重试</button>'
+        );
+    } finally {
+        gameInstalling = false;
+        if (selectBtn) selectBtn.disabled = false;
     }
 }
 

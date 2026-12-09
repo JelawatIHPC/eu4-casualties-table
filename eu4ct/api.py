@@ -15,6 +15,7 @@ import webview
 from eu4ct.core.analyzer import generate_casualties_data
 from eu4ct.core.cache import CACHE_VERSION, load_cache, save_cache
 from eu4ct.core.metrics import COLUMN_MAP, build_state
+from eu4ct.discovery import find_eu4_game_dir, is_valid_game_dir
 from eu4ct.installer import (
     copy_bmp_files,
     create_installed_marker,
@@ -95,6 +96,17 @@ class Api:
         """检查是否已完成资源文件安装"""
         return os.path.exists(get_assets_dir('.installed'))
 
+    def _remember_game_dir(self, game_dir):
+        """记住有效的游戏目录，供下次启动自动填写"""
+        if not game_dir or self._cache.get('game_dir') == game_dir:
+            return
+        self._cache['version'] = CACHE_VERSION
+        self._cache['game_dir'] = game_dir
+        try:
+            save_cache(self._cache)
+        except OSError:
+            pass
+
     def get_theme(self):
         """读取上次保存的主题"""
         theme_path = get_assets_dir('theme.txt')
@@ -115,18 +127,31 @@ class Api:
         except OSError:
             pass
 
+    def search_game_directory(self):
+        """搜索本机 Steam 游戏库中的 EU4 安装目录"""
+        game_dir = find_eu4_game_dir(self._cache.get('game_dir') or None)
+        if game_dir:
+            self._remember_game_dir(game_dir)
+        return {
+            'path': game_dir,
+            'installed': self.check_installed(),
+        }
+
     def select_game_directory(self):
         """打开文件夹选择器，选择 EU4 游戏目录"""
         result = self.window.create_file_dialog(webview.FileDialog.FOLDER)
         if result and len(result) > 0:
-            return result[0]
+            game_dir = result[0]
+            if is_valid_game_dir(game_dir):
+                self._remember_game_dir(game_dir)
+            return game_dir
         return None
 
     def perform_installation(self, game_dir):
         """执行资源文件安装（从 EU4 游戏目录复制地图和旗帜文件）"""
-        eu4_exe = os.path.join(game_dir, 'eu4.exe')
-        if not os.path.exists(eu4_exe):
-            return {'success': False, 'error': f'路径中未找到 eu4.exe: {game_dir}'}
+        if not is_valid_game_dir(game_dir):
+            exe_name = 'eu4.exe' if os.name == 'nt' else 'eu4'
+            return {'success': False, 'error': f'路径中未找到 {exe_name}，请选择 EU4 游戏根目录: {game_dir}'}
 
         project_dir = get_base_dir()
         try:
@@ -136,6 +161,7 @@ class Api:
             if not pack_flags_zip(game_dir, assets_dir):
                 return {'success': False, 'error': '打包旗帜文件失败，请检查游戏目录是否完整'}
             create_installed_marker(assets_dir)
+            self._remember_game_dir(game_dir)
             return {'success': True}
         except Exception as e:
             return {'success': False, 'error': f'安装失败: {str(e)}'}
